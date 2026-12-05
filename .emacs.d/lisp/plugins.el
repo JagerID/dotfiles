@@ -35,6 +35,7 @@
 (use-package corfu
   :bind
   ("C-SPC" . completion-at-point)
+  ("C-@"   . completion-at-point)      ; в tty C-SPC часто приходит как C-@
   (:map corfu-map
         ("TAB"      . corfu-next)
         ([tab]      . corfu-next)
@@ -61,12 +62,21 @@
   (my/corfu-fonts)
   (add-hook 'enable-theme-functions #'my/corfu-fonts))
 
+(use-package corfu-terminal
+  :after corfu
+  :if (and (not (display-graphic-p))
+           (< emacs-major-version 31))
+  :config
+  (corfu-terminal-mode +1))
+
 (use-package cape
   :init
-  (add-to-list 'completion-at-point-functions #'cape-keyword)
-  (add-to-list 'completion-at-point-functions #'cape-dabbrev)
-  (add-to-list 'completion-at-point-functions #'cape-file)
-  (add-to-list 'completion-at-point-functions #'tempel-complete))
+  ;; Общие CAPF добавляем в хвост, чтобы mode/LSP-источники (eglot, org и т.п.)
+  ;; имели приоритет и не маскировались dabbrev/file completion.
+  (add-to-list 'completion-at-point-functions #'cape-keyword t)
+  (add-to-list 'completion-at-point-functions #'cape-dabbrev t)
+  (add-to-list 'completion-at-point-functions #'cape-file t)
+  (add-to-list 'completion-at-point-functions #'tempel-complete t))
 
 (use-package magit
   :custom (magit-diff-refine-hunk 'all)
@@ -269,6 +279,31 @@
                    '(glsl-mode . ("shader-language-server" "--stdio"))))
     (add-hook 'glsl-mode-hook #'eglot-ensure))
 
+  ;; --- Project roots для LSP --------------------------------------------------
+  ;; В ~/dev/own лежит git-root и свой Cargo.toml (крейт own), а рядом вложенные
+  ;; крейты вроде cli/ со своим Cargo.toml. Без этого eglot поднимает один
+  ;; rust-analyzer на «own», и в cli/src/*.rs completion после std:: пустой.
+  (setq project-vc-extra-root-markers
+        '("Cargo.toml" "package.json" "pyproject.toml" "go.mod" "compile_commands.json"))
+
+  ;; --- Eglot: общая LSP-поддержка ---------------------------------------------
+  ;; Corfu отвечает только за UI списка подсказок. Семантические completion,
+  ;; переходы и диагностика приходят от language server через eglot.
+  ;; Поэтому подключаем eglot к основным языковым режимам явно.
+  (with-eval-after-load 'eglot
+    (add-to-list 'eglot-server-programs
+                 '((lua-mode lua-ts-mode) . ("lua-language-server")))
+    (dolist (hook '(c-ts-mode-hook
+                    c-or-c++-ts-mode-hook
+                    rust-ts-mode-hook
+                    python-mode-hook
+                    python-ts-mode-hook
+                    js-ts-mode-hook
+                    typescript-ts-mode-hook
+                    lua-mode-hook
+                    lua-ts-mode-hook))
+      (add-hook hook #'eglot-ensure)))
+
   (use-package dimmer                     ; приглушает неактивные окна
     :custom
     (dimmer-fraction                0.25)
@@ -396,6 +431,14 @@
   ;; eglot      — LSP (rust-analyzer): подсказки, переход (M-.), диагностика, inlay hints;
   ;; apheleia   — форматирование (rustfmt) при сохранении, см. раздел «Автоформат» выше;
   ;; cargo      — команды cargo на C-c C-c: C-b build, C-r run, C-t test, C-k check, C-l clippy.
+  (defun my/rust-eglot-capf-first ()
+    "Дать rust-analyzer приоритет в completion-at-point для Rust."
+    (when (derived-mode-p 'rust-ts-mode)
+      (setq-local completion-at-point-functions
+                  (cons #'eglot-completion-at-point
+                        (remq #'eglot-completion-at-point
+                              completion-at-point-functions)))))
+
   (use-package rust-ts-mode
     :ensure nil                           ; встроен в Emacs
     :mode "\\.rs\\'"
@@ -422,7 +465,16 @@
     (setq eldoc-idle-delay 0.3)
     ;; проверка при сохранении через clippy вместо обычного cargo check
     (setq-default eglot-workspace-configuration
-                  '(:rust-analyzer (:check (:command "clippy"))))
+                  '(:rust-analyzer
+                    (:cargo (:allFeatures t)
+                     :procMacro (:enable t)
+                     :check (:command "clippy"))))
+    (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-capf-first)
+    (add-hook 'eglot-managed-mode-hook
+              (lambda ()
+                (when (and (derived-mode-p 'rust-ts-mode)
+                           (fboundp 'eglot-inlay-hints-mode))
+                  (eglot-inlay-hints-mode 1))))
     (define-key eglot-mode-map (kbd "C-c l r") #'eglot-rename)
     (define-key eglot-mode-map (kbd "C-c l a") #'eglot-code-actions)
     (define-key eglot-mode-map (kbd "C-c l f") #'eglot-format)

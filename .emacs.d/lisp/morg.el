@@ -15,7 +15,484 @@
   (make-directory (expand-file-name "inbox/" org-notes-dir) t)
   (make-directory (expand-file-name "terms/" org-notes-dir) t)
   (make-directory (expand-file-name "daily/" org-notes-dir) t)
+  (make-directory (expand-file-name "trips/" org-notes-dir) t)
   (make-directory org-attachments-dir  t)
+
+  (defvar morg-trip-last-file nil
+    "Последний файл поездки (если capture не из открытого trips/).")
+
+  ;; --- поездка: один файл -------------------------------------------------------
+  ;; Траты — строки под днём: «- 32 TRY батончик» или одна «- 97 TRY».
+  ;; Остаток дня D = дни с #+trip_start по D × #+per_day минус траты строго до D.
+  ;; Имя файла: slug #+title + «--» + #+trip_start, правится при сохранении.
+
+  (defun morg-trip-file ()
+    "Файл поездки: текущий trips/-буфер или выбор; запомнить."
+    (if (morg-trip--this-file-p)
+        (setq morg-trip-last-file buffer-file-name)
+      (let* ((dir (expand-file-name "trips/" org-notes-dir))
+             (files (directory-files dir t "\\.org\\'"))
+             (names (mapcar #'file-name-nondirectory files))
+             (default (when (and morg-trip-last-file
+                                 (file-exists-p morg-trip-last-file))
+                        (file-name-nondirectory morg-trip-last-file)))
+             (choice
+              (if (null names)
+                  (user-error "Нет файлов в %s — создайте поездку (C-c n c T)" dir)
+                (completing-read
+                 (if default (format "Поездка (default %s): " default) "Поездка: ")
+                 names nil t nil nil default))))
+        (setq morg-trip-last-file (expand-file-name choice dir)))))
+
+  (defvar org-capture-plist) ;; объявлен в org-capture; помечаем спецпеременной до загрузки org
+
+  (defvar morg-trip-capture-answers nil
+    "Ответы мастера новой поездки на время одного org-capture.")
+
+  (defvar morg-trip-capture-token nil
+    "org-capture-plist, для которого собраны `morg-trip-capture-answers'.")
+
+  (defvar-local morg-trip--balance-ran nil
+    "Не-nil, если этот буфер только что посчитал `morg-trip-balance'.")
+
+  (defun morg-trip--reset-answers-if-new-capture ()
+    (unless (eq morg-trip-capture-token org-capture-plist)
+      (setq morg-trip-capture-token org-capture-plist
+            morg-trip-capture-answers nil)))
+
+  (defun morg-trip--answer (key ask)
+    "Запомнить ответ ASK под KEY на время текущего capture."
+    (morg-trip--reset-answers-if-new-capture)
+    (or (plist-get morg-trip-capture-answers key)
+        (let ((v (funcall ask)))
+          (setq morg-trip-capture-answers
+                (plist-put morg-trip-capture-answers key v))
+          v)))
+
+  (defun morg-trip--ask-number (prompt default)
+    (let ((s (string-trim (read-string prompt default))))
+      (if (string-empty-p s) default s)))
+
+  (defun morg-trip-start-date (_node)
+    (morg-trip--answer :start
+      (lambda () (org-read-date nil nil nil "Начало поездки: "))))
+
+  (defun morg-trip-end-date (_node)
+    (morg-trip--answer :end
+      (lambda () (org-read-date nil nil nil "Конец поездки: "))))
+
+  (defun morg-trip-per-day (_node)
+    (morg-trip--answer :per
+      (lambda () (morg-trip--ask-number "Суточные, ₽ в день: " "3000"))))
+
+  (defun morg-trip-budget (_node)
+    (morg-trip--answer :budget
+      (lambda () (morg-trip--ask-number "Всего выдано, ₽: " "195000"))))
+
+  (defun morg-trip-rub-per-try (_node)
+    (morg-trip--answer :try
+      (lambda () (morg-trip--ask-number "Курс, ₽ за 1 ₺: " "1.67"))))
+
+  (defun morg-trip-rub-per-usd (_node)
+    (morg-trip--answer :usd
+      (lambda () (morg-trip--ask-number "Курс, ₽ за 1 $: " "46.88"))))
+
+  (defun morg-trip-read-date ()
+    "Дата траты (YYYY-MM-DD). Пустой ввод — сегодня, можно «-1» или календарь."
+    (org-read-date nil nil nil "Дата траты: "))
+
+  (defun morg-trip--keyword (name)
+    "Значение #+NAME: в текущем буфере или nil."
+    (let ((v (cdr (assoc-string name (org-collect-keywords (list name))))))
+      (when (consp v) (setq v (car v)))
+      (setq v (and (stringp v) (string-trim v)))
+      (unless (or (null v) (string-empty-p v)) v)))
+
+  (defun morg-trip--num (cell)
+    "Число из ячейки или строки. Запятая — десятичный разделитель."
+    (cond ((numberp cell) (float cell))
+          ((stringp cell)
+           (let ((s (string-trim cell)))
+             (when (string-match "\\`[-+]?[0-9]+\\(?:[.,][0-9]+\\)?\\'" s)
+               (string-to-number (subst-char-in-string ?, ?. s)))))
+          (t nil)))
+
+  (defun morg-trip--keyword-num (name)
+    (morg-trip--num (morg-trip--keyword name)))
+
+  (defun morg-trip--fmt (n)
+    "Деньги без хвостовых нулей."
+    (let ((s (replace-regexp-in-string "\\.?0+\\'" "" (format "%.2f" n))))
+      (if (string-empty-p s) "0" s)))
+
+  (defun morg-trip--fmt-or (n)
+    (if (numberp n) (morg-trip--fmt n) "?"))
+
+  (defun morg-trip--date-cell (cell)
+    (let ((s (format "%s" (or cell ""))))
+      (when (string-match "\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\)" s)
+        (match-string 1 s))))
+
+  (defun morg-trip--next-date (date)
+    (format-time-string
+     "%Y-%m-%d"
+     (time-add (org-read-date nil t (concat date " 12:00")) 86400)))
+
+  (defun morg-trip--date-range (start end)
+    (let (acc)
+      (while (and start end (not (string< end start)))
+        (push start acc)
+        (setq start (morg-trip--next-date start)))
+      (nreverse acc)))
+
+  (defun morg-trip--day-index (start date)
+    "Номер DATE, считая START первым днём."
+    (let ((n 1) (d start))
+      (while (string< d date)
+        (setq d (morg-trip--next-date d)
+              n (1+ n)))
+      n))
+
+  (defun morg-trip--stamp (date)
+    (format-time-string (org-time-stamp-format)
+                        (org-read-date nil t (concat date " 12:00"))))
+
+  (defun morg-trip-days-skeleton ()
+    "Заголовки дней от начала до конца поездки. Курсор — на сегодняшнем."
+    (morg-trip--reset-answers-if-new-capture)
+    (let* ((start (plist-get morg-trip-capture-answers :start))
+           (end (plist-get morg-trip-capture-answers :end))
+           (today (format-time-string "%Y-%m-%d"))
+           (in (and start end (not (string< today start)) (not (string< end today)))))
+      (if (not (and start end))
+          "%?"
+        (concat
+         (unless in "%?\n")
+         (mapconcat
+          (lambda (d)
+            (format "** %s\n%s" (morg-trip--stamp d)
+                    (if (and in (string= d today)) "%?\n" "")))
+          (morg-trip--date-range start end)
+          "\n")))))
+
+  (defun morg-trip--rates ()
+    (list :try (morg-trip--keyword-num "RUB_PER_TRY")
+          :usd (morg-trip--keyword-num "RUB_PER_USD")
+          :eur (morg-trip--keyword-num "RUB_PER_EUR")))
+
+  (defun morg-trip--to-rub (amount currency rates)
+    (pcase currency
+      ("RUB" amount)
+      ("TRY" (let ((r (plist-get rates :try))) (and r (* amount r))))
+      ("USD" (let ((r (plist-get rates :usd))) (and r (* amount r))))
+      ("EUR" (let ((r (plist-get rates :eur))) (and r (* amount r))))
+      (_ nil)))
+
+  (defun morg-trip--sym (currency)
+    (pcase currency
+      ("RUB" "₽") ("TRY" "₺") ("USD" "$") ("EUR" "€") (_ currency)))
+
+  (defun morg-trip--format-buckets (by)
+    (mapconcat (lambda (k)
+                 (format "%s %s" (morg-trip--fmt (gethash k by)) (morg-trip--sym k)))
+               (sort (hash-table-keys by) #'string<)
+               " + "))
+
+  (defconst morg-trip--expense-re
+    (concat "^[ \t]*[-+][ \t]+"
+            "\\([0-9]+\\(?:[.,][0-9]+\\)?\\)[ \t]*"
+            "\\(TRY\\|RUB\\|USD\\|EUR\\|₺\\|₽\\|\\$\\|€\\)"
+            "\\(?:[ \t]+\\(.*\\)\\)?[ \t]*$")
+    "Строка траты: «- 32 TRY батончик» или «- 97 TRY».")
+
+  (defun morg-trip--parse-currency (raw)
+    (pcase (upcase (string-trim raw))
+      ((or "TRY" "₺") "TRY")
+      ((or "RUB" "₽") "RUB")
+      ((or "USD" "$") "USD")
+      ((or "EUR" "€") "EUR")
+      (c c)))
+
+  (defun morg-trip--parse-expense-line (line)
+    "Из строки траты вернуть (amount currency) или nil."
+    (when (string-match morg-trip--expense-re line)
+      (let* ((raw-amt (match-string 1 line))
+             (raw-cur (match-string 2 line))
+             (amt (morg-trip--num raw-amt))
+             (cur (and raw-cur (morg-trip--parse-currency raw-cur))))
+        (and amt cur (list amt cur)))))
+
+  (defun morg-trip--day-body-end ()
+    "Конец тела текущего заголовка дня (до следующего ** или *)."
+    (save-excursion
+      (forward-line 1)
+      (let ((end (point-max)))
+        (when (re-search-forward "^\\*\\{1,2\\} " nil t)
+          (setq end (match-beginning 0)))
+        end)))
+
+  (defun morg-trip--collect-expenses ()
+    "Все траты из дней: список (date amount currency)."
+    (let (acc)
+      (save-excursion
+        (goto-char (point-min))
+        (while (re-search-forward "^\\*\\* " nil t)
+          (let* ((head (buffer-substring (line-beginning-position)
+                                         (line-end-position)))
+                 (date (morg-trip--date-cell head))
+                 (end (and date (morg-trip--day-body-end))))
+            (when date
+              (save-excursion
+                (forward-line 1)
+                (while (< (point) end)
+                  (let* ((line (buffer-substring (line-beginning-position)
+                                                (line-end-position)))
+                         (exp (morg-trip--parse-expense-line line)))
+                    (when exp
+                      (push (list date (nth 0 exp) (nth 1 exp)) acc)))
+                  (forward-line 1)))))))
+      (nreverse acc)))
+
+  (defun morg-trip--spent-before (rows date rates)
+    "Траты строго раньше DATE: как ввели и сумма в ₽ (или nil)."
+    (let ((by (make-hash-table :test #'equal))
+          (rub 0.0)
+          (ok t)
+          (any nil))
+      (dolist (row rows)
+        (when (string< (car row) date)
+          (setq any t)
+          (let ((part (morg-trip--to-rub (nth 1 row) (nth 2 row) rates)))
+            (puthash (nth 2 row) (+ (nth 1 row) (gethash (nth 2 row) by 0.0)) by)
+            (if part (setq rub (+ rub part)) (setq ok nil)))))
+      (list (if any (morg-trip--format-buckets by) "0")
+            (and ok rub))))
+
+  (defun morg-trip--label (alloc alloc-try raw left left-try)
+    (let ((a (format "%s ₽ / %s ₺" (morg-trip--fmt alloc) (morg-trip--fmt-or alloc-try)))
+          (l (format "%s ₽ / %s ₺" (morg-trip--fmt-or left) (morg-trip--fmt-or left-try))))
+      (if (equal raw "0") a (format "%s − %s = %s" a raw l))))
+
+  (defun morg-trip--report (&optional rows)
+    "Алист (дата . подпись) и строки таблицы остатка, без шапки."
+    (let* ((rows (or rows (morg-trip--collect-expenses)))
+           (start (or (morg-trip--keyword "TRIP_START")
+                      (user-error "Нет #+trip_start")))
+           (end (morg-trip--keyword "TRIP_END"))
+           (per (or (morg-trip--keyword-num "PER_DAY")
+                    (user-error "Нет #+per_day")))
+           (rates (morg-trip--rates))
+           (try (or (plist-get rates :try)
+                    (user-error "Нет #+rub_per_try")))
+           (today (format-time-string "%Y-%m-%d"))
+           (last (if (and end (string< end today)) end today))
+           (days (if (string< last start) nil (morg-trip--date-range start last)))
+           labels table)
+      (dolist (d days)
+        (let* ((alloc (* per (morg-trip--day-index start d)))
+               (spent (morg-trip--spent-before rows d rates))
+               (raw (nth 0 spent))
+               (rub (nth 1 spent))
+               (alloc-try (/ alloc try))
+               (left (and rub (- alloc rub)))
+               (left-try (and left (/ left try))))
+          (push (cons d (morg-trip--label alloc alloc-try raw left left-try)) labels)
+          (push (list d (morg-trip--fmt alloc) (morg-trip--fmt alloc-try)
+                      raw (morg-trip--fmt-or left) (morg-trip--fmt-or left-try))
+                table)))
+      (cons (nreverse labels) (nreverse table))))
+
+  (defun morg-trip-balance (&optional _rows)
+    "Таблица остатка. Траты читает из строк под днями.
+Подписи дней дописывает `morg-trip-sync-headings'."
+    (let ((table (cdr (morg-trip--report))))
+      (setq morg-trip--balance-ran t)
+      (cons '("день" "выделено ₽" "выделено ₺" "траты раньше" "остаток ₽" "остаток ₺")
+            (cons 'hline table))))
+
+  (defun morg-trip--set-suffix (label)
+    (beginning-of-line)
+    (if (re-search-forward " :: " (line-end-position) t)
+        (delete-region (match-beginning 0) (line-end-position))
+      (end-of-line))
+    (insert " :: " label))
+
+  (defun morg-trip--ensure-days-root ()
+    (goto-char (point-min))
+    (unless (re-search-forward "^\\* Дни\\s-*$" nil t)
+      (goto-char (point-min))
+      (if (re-search-forward "^\\* " nil t)
+          (progn (beginning-of-line) (insert "* Дни\n\n"))
+        (goto-char (point-max))
+        (unless (bolp) (insert "\n"))
+        (insert "* Дни\n"))))
+
+  (defun morg-trip--upsert-day (date label)
+    (goto-char (point-min))
+    (re-search-forward "^\\* Дни\\s-*$")
+    (beginning-of-line)
+    (let* ((start (line-end-position))
+           (end (save-excursion (org-end-of-subtree t) (copy-marker (point) t)))
+           (stamp (morg-trip--stamp date))
+           found)
+      (goto-char start)
+      (while (and (not found) (re-search-forward "^\\*\\* " end t))
+        (when (morg-trip--date-cell
+               (buffer-substring (line-beginning-position) (line-end-position)))
+          (when (string= date (morg-trip--date-cell
+                               (buffer-substring (line-beginning-position)
+                                                 (line-end-position))))
+            (setq found (line-beginning-position)))))
+      (if found
+          (progn (goto-char found) (morg-trip--set-suffix label))
+        (goto-char start)
+        (let (inserted)
+          (while (and (not inserted) (re-search-forward "^\\*\\* " end t))
+            (let ((d (morg-trip--date-cell
+                      (buffer-substring (line-beginning-position) (line-end-position)))))
+              (when (and d (string< date d))
+                (beginning-of-line)
+                (insert (format "** %s :: %s\n\n" stamp label))
+                (setq inserted t))))
+          (unless inserted
+            (goto-char end)
+            (unless (bolp) (insert "\n"))
+            (insert (format "** %s :: %s\n\n" stamp label)))))
+      (set-marker end nil)))
+
+  (defun morg-trip--update-headings (labels)
+    (save-excursion
+      (morg-trip--ensure-days-root)
+      (dolist (pair labels)
+        (morg-trip--upsert-day (car pair) (cdr pair)))))
+
+  (defun morg-trip-sync-headings (&optional rows)
+    "Проставить остаток в заголовки дней."
+    (morg-trip--update-headings (car (morg-trip--report rows))))
+
+  (defun morg-trip--after-balance-block ()
+    "После babel-блока balance обновить подписи дней."
+    (when morg-trip--balance-ran
+      (setq morg-trip--balance-ran nil)
+      (morg-trip-sync-headings)))
+
+  (add-hook 'org-babel-after-execute-hook #'morg-trip--after-balance-block)
+
+  (defun morg-trip-refresh ()
+    "Пересчитать подписи дней и таблицу остатка (если есть блок)."
+    (interactive)
+    (save-excursion
+      (morg-trip-sync-headings)
+      (when-let* ((pos (org-babel-find-named-block "balance")))
+        (goto-char pos)
+        (org-babel-execute-src-block))))
+
+  (defun morg-trip-capture-refresh ()
+    "Пересчёт остатка в конце capture. Ошибка не отменяет трату."
+    (condition-case err
+        (morg-trip-refresh)
+      (error (message "Запись сохранена, остаток не обновился: %s"
+                      (error-message-string err)))))
+
+  (defun morg-trip--this-file-p ()
+    (and buffer-file-name
+         (file-in-directory-p
+          (expand-file-name buffer-file-name)
+          (file-name-as-directory (expand-file-name "trips/" org-notes-dir)))))
+
+  (defun morg-trip--goto-or-create-day (date)
+    "Встать на заголовок дня DATE; создать под * Дни, если нет."
+    (morg-trip--ensure-days-root)
+    (goto-char (point-min))
+    (re-search-forward "^\\* Дни\\s-*$")
+    (let* ((start (line-end-position))
+           (end (save-excursion (org-end-of-subtree t) (point)))
+           (stamp (morg-trip--stamp date))
+           found)
+      (goto-char start)
+      (while (and (not found) (re-search-forward "^\\*\\* " end t))
+        (when (equal date (morg-trip--date-cell
+                           (buffer-substring (line-beginning-position)
+                                             (line-end-position))))
+          (setq found (line-beginning-position))))
+      (if found
+          (goto-char found)
+        (goto-char start)
+        (let (inserted)
+          (while (and (not inserted) (re-search-forward "^\\*\\* " end t))
+            (let ((d (morg-trip--date-cell
+                      (buffer-substring (line-beginning-position)
+                                        (line-end-position)))))
+              (when (and d (string< date d))
+                (beginning-of-line)
+                (insert (format "** %s\n\n" stamp))
+                (forward-line -2)
+                (setq inserted t))))
+          (unless inserted
+            (goto-char end)
+            (unless (bolp) (insert "\n"))
+            (insert (format "** %s\n" stamp))
+            (forward-line -1))))))
+
+  (defun morg-trip-goto-expense-day ()
+    "Для capture: спросить дату и встать на этот день."
+    (morg-trip--goto-or-create-day (morg-trip-read-date)))
+
+  (defun morg-trip--slugify (title)
+    "Slug для имени файла; org-roam, если загружен."
+    (if (fboundp 'org-roam-node-slugify)
+        (org-roam-node-slugify title)
+      (let ((s (downcase (replace-regexp-in-string "[^[:alnum:]]+" "_" title))))
+        (string-trim s "_"))))
+
+  (defun morg-trip-sync-filename ()
+    "Имя файла поездки: slug #+title, затем -- и #+trip_start."
+    (when (and (morg-trip--this-file-p) (morg-trip--keyword "TRIP_START"))
+      (ignore-errors (require 'org-roam))
+      (let* ((title (or (morg-trip--keyword "TITLE") "trip"))
+             (start (morg-trip--keyword "TRIP_START"))
+             (slug (morg-trip--slugify title))
+             (new (expand-file-name (format "%s--%s.org" slug start)
+                                    (file-name-directory buffer-file-name))))
+        (when (and (not (string-empty-p slug))
+                   (not (string-equal (file-truename buffer-file-name)
+                                      (file-truename new))))
+          (when (file-exists-p new)
+            (user-error "Уже есть файл %s" (file-name-nondirectory new)))
+          (if (file-exists-p buffer-file-name)
+              (progn (rename-file buffer-file-name new t)
+                     (set-visited-file-name new t t))
+            (set-visited-file-name new t))
+          (when (fboundp 'org-roam-db-update-file)
+            (ignore-errors (org-roam-db-update-file new)))))))
+
+  (defun morg-trip--before-save ()
+    "Перед сохранением: имя файла и подписи остатка."
+    (morg-trip-sync-filename)
+    (when (morg-trip--keyword "TRIP_START")
+      (condition-case err
+          (morg-trip-sync-headings)
+        (error (message "Остаток не пересчитался: %s"
+                        (error-message-string err))))))
+
+  (defun morg-trip--open-refresh ()
+    (when (and (not (buffer-modified-p))
+               (morg-trip--keyword "TRIP_START"))
+      (let ((before (buffer-string)))
+        (condition-case err
+            (morg-trip-refresh)
+          (error (message "Остаток поездки не пересчитался: %s"
+                          (error-message-string err))))
+        (when (string= before (buffer-string))
+          (set-buffer-modified-p nil)))))
+
+  (defun morg-trip--setup-file ()
+    (when (morg-trip--this-file-p)
+      (add-hook 'before-save-hook #'morg-trip--before-save nil t)
+      (unless (bound-and-true-p org-capture-mode)
+        (morg-trip--open-refresh))))
+
+  (add-hook 'org-mode-hook #'morg-trip--setup-file)
 
   (defvar morg-capture-templates
     '(("t" "задача" entry
@@ -26,17 +503,24 @@
        "* TODO %?\nSCHEDULED: %^t\n")                ; спросит дату, попадёт в agenda
       ("l" "задача со ссылкой" entry
        (file+headline org-tasks-file "Inbox")
-       "* TODO %?\n%a\n")))
+       "* TODO %?\n%a\n")
+      ;; трата: строка под выбранным днём в том же файле поездки
+      ("e" "трата" item
+       (file+function morg-trip-file morg-trip-goto-expense-day)
+       "- %^{Сумма} %^{Валюта|TRY|RUB|USD|EUR} %^{Заметка}"
+       :immediate-finish t
+       :before-finalize morg-trip-capture-refresh)))
 
   (defvar my/org-babel-languages
-    '((shell     . t)
-      (python    . t)
-      (plantuml  . t)
-      (sql       . t)
-      (js        . t)                   ; нужен node
-      (C         . t)
-      (d2        . t)
-      (dot       . t)))
+    '((emacs-lisp . t)                 ; сводки трат в файлах поездок
+      (shell      . t)
+      (python     . t)
+      (plantuml   . t)
+      (sql        . t)
+      (js         . t)                   ; нужен node
+      (C          . t)
+      (d2         . t)
+      (dot        . t)))
 
   (defun my/split-ctrl-i ()
     "В GUI-фрейме сделать C-i отдельной клавишей, не равной TAB."

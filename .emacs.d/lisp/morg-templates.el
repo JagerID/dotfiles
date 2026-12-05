@@ -12,9 +12,13 @@
 ;;   notes/            постоянные заметки, проекты, справка, карты тем — всё в корне,
 ;;                     различается тегами (#+filetags);
 ;;   notes/inbox/      входящее: быстро записал, потом разобрал (C-c n x);
-;;   notes/daily/      дневник: одна заметка на день.
+;;   notes/daily/      дневник: одна заметка на день;
+;;   notes/trips/      поездка — один файл «slug--дата-начала.org»:
+;;                     всё внутри: дни, заметки и траты под днём
+;;                     («- 32 TRY …» или одна итоговая строка),
+;;                     остаток суток в подписи дня.
 ;; Тип заметки — это тег: draft/review/done (статус), project, ref, moc, question,
-;; source, inbox, daily.
+;; source, inbox, daily, trip.
 (defconst morg--stamp "%<%Y%m%d%H%M%S>-${slug}.org"
   "Имя файла заметки: время создания + заголовок.")
 
@@ -68,7 +72,37 @@
     ("b" "книга" plain "* Конспект\n%?\n* Цитаты\n"
      :target (file+head ,morg--stamp
                         "#+title: ${title}\n#+author: ${author}\n#+year: ${year}\n#+filetags: :source:book:\n#+date: %<%Y-%m-%d>\n\nФайл: [[file:${morg-book-file}]]\n")
-     :unnarrowed t)))
+     :unnarrowed t)
+
+    ;; поездка: один файл. Траты пишутся под днём одной строкой:
+    ;;   - 97 TRY итого дня
+    ;; или списком покупок:
+    ;;   - 32 TRY батончик
+    ;;   - 65 TRY вода
+    ("T" "поездка" plain
+     ,(concat "* Дни\n"
+              "Под днём — заметки и траты. Трата: «- СУММА ВАЛЮТА заметка».\n"
+              "Можно одну итоговую строку за день или расписать покупки.\n"
+              "Остаток после « :: »: суточные на прошедшие дни минус траты\n"
+              "строго до этого дня. Пересчёт при сохранении / открытии / C-c C-c.\n\n"
+              "%(morg-trip-days-skeleton)\n"
+              "* Остаток\n"
+              "#+name: balance\n"
+              "#+begin_src emacs-lisp :results table\n"
+              "(morg-trip-balance)\n"
+              "#+end_src\n")
+     :target (file+head "trips/${slug}--${morg-trip-start-date}.org"
+                        ,(concat "#+title: ${title}\n"
+                                 "#+date: %<%Y-%m-%d>\n"
+                                 "#+filetags: :trip:\n"
+                                 "#+trip_start: ${morg-trip-start-date}\n"
+                                 "#+trip_end: ${morg-trip-end-date}\n"
+                                 "#+per_day: ${morg-trip-per-day}\n"
+                                 "#+budget: ${morg-trip-budget}\n"
+                                 "#+rub_per_try: ${morg-trip-rub-per-try}\n"
+                                 "#+rub_per_usd: ${morg-trip-rub-per-usd}\n"))
+     :unnarrowed t
+     :before-finalize morg-trip-capture-refresh)))
 
 ;; дневник: файл на день в notes/daily/, записи с временем
 (defvar morg-roam-dailies-capture-templates

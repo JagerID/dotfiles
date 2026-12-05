@@ -43,6 +43,10 @@ binds {
 
 	Shift+Alt+L	{ spawn "veila" "lock"; }
 
+	// ============ Scripts =============
+	Mod+Shift+Alt+I	{ spawn-sh "/home/jager/dev/IS-stop.sh"; }
+	Mod+Shift+I	{ spawn-sh "/home/jager/dev/IS-startup.sh"; }
+
 	// ============ Movement ============
 	Mod+Left		{ focus-column-or-monitor-left; }
 	Mod+Right		{ focus-column-or-monitor-right; }
