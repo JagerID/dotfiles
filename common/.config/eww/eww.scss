@@ -1,0 +1,444 @@
+$fg: #e6edf3;
+$muted: rgba(230, 237, 243, 0.55);
+$accent: #00ff87;
+$accent2: #60efff;
+$warn: #ffda72;
+$danger: #ff728f;
+
+$fg-l: #1a1f27;
+$muted-l: rgba(26, 31, 39, 0.62);
+$accent-l: #008f4c;
+$accent2-l: #0a7ea4;
+$warn-l: #9a6b00;
+$danger-l: #c43d58;
+$off-l: rgba(26, 31, 39, 0.4);
+$body-l: rgba(26, 31, 39, 0.82);
+
+* {
+	all: unset;
+	font-family: "Iosevka Nerd Font";
+	color: $fg;
+}
+
+window {
+	background-color: transparent;
+}
+
+.island {
+	padding: 3px 4px;
+	border-radius: 8px;
+	background-color: transparent;
+}
+
+.notifs {
+	padding: 0;
+	background-color: transparent;
+}
+
+.notif {
+	padding: 8px 12px;
+	margin-bottom: 8px;
+	border-radius: 8px;
+	border: 2px solid rgba(96, 239, 255, 0.4);
+	background-color: rgba(13, 17, 23, 0.88);
+	color: $fg;
+
+	&:last-child {
+		margin-bottom: 0;
+	}
+
+	&.critical {
+		border-color: $danger;
+	}
+
+	.notif-app {
+		font-size: 0.8rem;
+		color: $muted;
+	}
+
+	.notif-summary {
+		font-size: 1rem;
+	}
+
+	.notif-body {
+		font-size: 0.85rem;
+		color: rgba(230, 237, 243, 0.85);
+	}
+
+	.notif-scroll {
+		scrollbar,
+		scrollbar trough {
+			min-width: 3px;
+			background: transparent;
+		}
+		slider {
+			min-width: 3px;
+			border-radius: 2px;
+			background-color: transparent;
+			transition: background-color 150ms;
+		}
+		&:hover slider {
+			background-color: rgba(255, 255, 255, 0.4);
+		}
+	}
+
+	.notif-progress {
+		margin-top: 6px;
+
+		trough {
+			min-height: 3px;
+			border-radius: 2px;
+			background-color: rgba(255, 255, 255, 0.12);
+		}
+
+		progress {
+			min-height: 3px;
+			border-radius: 2px;
+			background-color: rgba(255, 255, 255, 0.55);
+			transition: all 80ms linear;
+		}
+	}
+
+	&.critical .notif-progress progress {
+		background-color: $danger;
+	}
+}
+
+.metric {
+	.metric-icon {
+		font-size: 0.9rem;
+		min-width: 16px;
+		color: $accent2;
+	}
+
+	.metric-gap {
+		min-height: 1px;
+	}
+
+	.metric-val {
+		font-size: 0.85rem;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+	}
+
+	&.warm .metric-icon {
+		color: $warn;
+	}
+
+	&.hot .metric-icon {
+		color: $danger;
+	}
+}
+
+.clock-h,
+.clock-m {
+	font-size: 1.15rem;
+	font-weight: 700;
+	color: $fg;
+}
+
+.clock-h {
+	color: $accent;
+}
+
+.clock-colon {
+	font-size: 1.05rem;
+	font-weight: 500;
+	padding: 0 1px 1px;
+	color: rgba(96, 239, 255, 0.25);
+	transition: color 180ms ease;
+
+	&.on {
+		color: $accent2;
+	}
+}
+
+.tray-slot {
+	min-width: 22px;
+}
+
+.tray-icon {
+	font-size: 1rem;
+	min-width: 22px;
+	padding: 2px 0;
+	border-radius: 6px;
+	color: $muted;
+	transition: color 150ms ease, background-color 150ms ease;
+
+	&.on {
+		color: $accent;
+	}
+
+	&.off {
+		color: rgba(230, 237, 243, 0.35);
+	}
+
+	&:hover {
+		background-color: rgba(255, 255, 255, 0.08);
+		color: $fg;
+	}
+}
+
+.popup {
+	padding: 0;
+}
+
+.hover-card {
+	padding: 10px 12px;
+	border-radius: 10px;
+	background-color: transparent;
+}
+
+.hover-title {
+	font-size: 0.9rem;
+	font-weight: 700;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+.hover-line {
+	font-size: 0.78rem;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+
+	&.muted {
+		color: $muted;
+	}
+}
+
+.layout-toast {
+	min-width: 48px;
+	padding: 4px 10px;
+}
+
+.layout-code {
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.18em;
+	color: $accent;
+}
+
+.date {
+	text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+
+	.day {
+		font-family: "Anurati", "Iosevka Nerd Font";
+		font-size: 12rem;
+		color: $fg;
+	}
+	.subdate {
+		font-family: "Anurati", "Iosevka Nerd Font";
+		font-size: 3.5rem;
+		letter-spacing: 4px;
+		color: $fg;
+	}
+}
+
+/* Dark wallpaper: light ink (explicit so it wins after tone flips) */
+.tone-dark {
+	color: $fg;
+
+	.notif {
+		color: $fg;
+		border-color: rgba(96, 239, 255, 0.4);
+		background-color: rgba(13, 17, 23, 0.88);
+
+		.notif-app {
+			color: $muted;
+		}
+
+		.notif-body {
+			color: rgba(230, 237, 243, 0.85);
+		}
+
+		.notif-scroll:hover slider {
+			background-color: rgba(255, 255, 255, 0.4);
+		}
+
+		.notif-progress trough {
+			background-color: rgba(255, 255, 255, 0.12);
+		}
+
+		.notif-progress progress {
+			background-color: rgba(255, 255, 255, 0.55);
+		}
+
+		&.critical {
+			border-color: $danger;
+		}
+
+		&.critical .notif-progress progress {
+			background-color: $danger;
+		}
+	}
+
+	.metric-icon {
+		color: $accent2;
+	}
+
+	.metric.warm .metric-icon {
+		color: $warn;
+	}
+
+	.metric.hot .metric-icon {
+		color: $danger;
+	}
+
+	.metric-val,
+	.clock-m {
+		color: $fg;
+	}
+
+	.clock-h {
+		color: $accent;
+	}
+
+	.clock-colon {
+		color: rgba(96, 239, 255, 0.25);
+
+		&.on {
+			color: $accent2;
+		}
+	}
+
+	.tray-icon {
+		color: $muted;
+
+		&.on {
+			color: $accent;
+		}
+
+		&.off {
+			color: rgba(230, 237, 243, 0.35);
+		}
+
+		&:hover {
+			background-color: rgba(255, 255, 255, 0.08);
+			color: $fg;
+		}
+	}
+
+	.hover-title,
+	.hover-line {
+		color: $fg;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+	}
+
+	.hover-line.muted {
+		color: $muted;
+	}
+
+	.layout-code {
+		color: $accent;
+	}
+
+	.day,
+	.subdate {
+		color: $fg;
+		text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+	}
+}
+
+/* Light wallpaper: dark ink, no glow */
+.tone-light {
+	color: $fg-l;
+	text-shadow: none;
+
+	.notif {
+		color: $fg-l;
+		border-color: rgba(10, 126, 164, 0.45);
+		background-color: rgba(246, 248, 250, 0.9);
+
+		.notif-app {
+			color: $muted-l;
+		}
+
+		.notif-body {
+			color: $body-l;
+		}
+
+		.notif-scroll:hover slider {
+			background-color: rgba(26, 31, 39, 0.4);
+		}
+
+		.notif-progress trough {
+			background-color: rgba(26, 31, 39, 0.14);
+		}
+
+		.notif-progress progress {
+			background-color: rgba(26, 31, 39, 0.55);
+		}
+
+		&.critical {
+			border-color: $danger-l;
+		}
+
+		&.critical .notif-progress progress {
+			background-color: $danger-l;
+		}
+	}
+
+	.metric-icon {
+		color: $accent2-l;
+	}
+
+	.metric.warm .metric-icon {
+		color: $warn-l;
+	}
+
+	.metric.hot .metric-icon {
+		color: $danger-l;
+	}
+
+	.metric-val,
+	.clock-m {
+		color: $fg-l;
+	}
+
+	.clock-h {
+		color: $accent-l;
+	}
+
+	.clock-colon {
+		color: rgba(10, 126, 164, 0.28);
+
+		&.on {
+			color: $accent2-l;
+		}
+	}
+
+	.tray-icon {
+		color: $muted-l;
+
+		&.on {
+			color: $accent-l;
+		}
+
+		&.off {
+			color: $off-l;
+		}
+
+		&:hover {
+			background-color: rgba(26, 31, 39, 0.08);
+			color: $fg-l;
+		}
+	}
+
+	.hover-title,
+	.hover-line {
+		color: $fg-l;
+		text-shadow: none;
+	}
+
+	.hover-line.muted {
+		color: $muted-l;
+	}
+
+	.layout-code {
+		color: $accent-l;
+	}
+
+	.day,
+	.subdate {
+		color: $fg-l;
+		text-shadow: none;
+	}
+}

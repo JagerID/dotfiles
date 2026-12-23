@@ -1,0 +1,6 @@
+\.git
+\.gitignore
+README\.md
+packages-list\.md
+\.stow-local-ignore
+\.stow-global-ignore

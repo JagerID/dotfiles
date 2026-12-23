@@ -1,0 +1,25 @@
+animations {
+	window-open {
+		duration-ms 150
+		curve "ease-out-quad"
+		custom-shader r"
+			vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+				vec3 coords_tex = niri_geo_to_tex * coords_geo;
+				vec4 color = texture2D(niri_tex, coords_tex.st);
+				return color * niri_clamped_progress;
+			}
+		"
+	}
+
+	window-close {
+		duration-ms 120
+		curve "ease-out-quad"
+		custom-shader r"
+			vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+				vec3 coords_tex = niri_geo_to_tex * coords_geo;
+				vec4 color = texture2D(niri_tex, coords_tex.st);
+				return color * (1.0 - niri_clamped_progress);
+			}
+		"
+	}
+}

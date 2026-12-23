@@ -1,0 +1,181 @@
+(defvar layout_flash false)
+(defvar hover_kind "")
+
+(defpoll time_h :interval "1s" "date '+%H'")
+(defpoll time_m :interval "1s" "date '+%M'")
+(defpoll sec :interval "1s" "date '+%-S'")
+
+(defpoll notifs :interval "80ms" :initial "[]"
+	"$HOME/.config/eww/scripts/notifs.sh")
+
+(defpoll battery :interval "15s" :initial '{"pct":null,"status":null,"icon":"","hot":false}'
+	"$HOME/.config/eww/scripts/battery.sh")
+(defpoll date :interval "10m" "LC_TIME=C date '+%d %B %Y' | tr '[:lower:]' '[:upper:]'")
+(defpoll day :interval "10m" "LC_TIME=C date '+%A' | tr '[:lower:]' '[:upper:]'")
+
+(defpoll net :interval "3s" :initial '{"icon":"󰖪","up":false,"label":"off","signal":0,"ip":"","kind":"none"}'
+	"$HOME/.config/eww/scripts/net.sh")
+(defpoll vol :interval "1s" :initial '{"icon":"󰕾","pct":0,"mute":false,"sink":"Audio"}'
+	"$HOME/.config/eww/scripts/vol.sh")
+(defpoll bt :interval "4s" :initial '{"icon":"󰂲","on":false,"count":0,"devices":[]}'
+	"$HOME/.config/eww/scripts/bt.sh")
+
+(defpoll ui_tone :interval "8s" :initial "dark"
+	"$HOME/.config/eww/scripts/ui-tone.sh")
+
+(deflisten layout_code :initial ""
+	"$HOME/.config/eww/scripts/layout-watch.sh")
+
+(defwidget metric [icon value class gap]
+	(box :class "metric ${class}" :orientation "h" :space-evenly false :spacing 0 :halign "start" :valign "center"
+		(label :class "metric-icon" :halign "center" :width 16 :text icon)
+		(box :class "metric-gap" :width gap :hexpand false)
+		(label :class "metric-val" :text value)))
+
+(defwidget system-chip []
+	(box :class "system-chip tone-${ui_tone}" :orientation "h" :space-evenly false :spacing 11
+		:halign "center" :valign "center"
+		(metric :icon "" :value "${round(EWW_CPU.avg, 0)}%" :gap 10
+			:class {EWW_CPU.avg > 90 ? "hot" : EWW_CPU.avg > 70 ? "warm" : ""})
+		(metric :icon "" :value "${round(EWW_RAM.used_mem_perc, 0)}%" :gap 10
+			:class {EWW_RAM.used_mem_perc > 90 ? "hot" : EWW_RAM.used_mem_perc > 70 ? "warm" : ""})
+		(box :visible {battery.icon != ""}
+			(metric :icon {battery.icon}
+				:value "${battery.pct}%" :gap 6
+				:class {battery.hot ? "hot" : ""}))))
+
+(defwidget clock []
+	(box :class "clock tone-${ui_tone}" :orientation "h" :space-evenly false :halign "center" :valign "center"
+		(label :class "clock-h" :text time_h)
+		(label :class {sec % 2 == 0 ? "clock-colon on" : "clock-colon"} :text ":")
+		(label :class "clock-m" :text time_m)))
+
+(defwidget tray []
+	(box :class "tray tone-${ui_tone}" :orientation "h" :space-evenly false :spacing 2
+		:halign "center" :valign "center"
+		(eventbox :class "tray-slot" :cursor "pointer" :hexpand false
+			:onhover "$HOME/.config/eww/scripts/hover.sh enter wifi"
+			:onhoverlost "$HOME/.config/eww/scripts/hover.sh leave wifi"
+			(label :class {net.up ? "tray-icon on" : "tray-icon off"} :text {net.icon}))
+		(eventbox :class "tray-slot" :cursor "pointer" :hexpand false
+			:onhover "$HOME/.config/eww/scripts/hover.sh enter vol"
+			:onhoverlost "$HOME/.config/eww/scripts/hover.sh leave vol"
+			:onclick "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+			:onscroll "$HOME/.config/eww/scripts/vol-scroll.sh {}"
+			(label :class {vol.mute ? "tray-icon off" : "tray-icon on"} :text {vol.icon}))
+		(eventbox :class "tray-slot" :cursor "pointer" :hexpand false
+			:onhover "$HOME/.config/eww/scripts/hover.sh enter bt"
+			:onhoverlost "$HOME/.config/eww/scripts/hover.sh leave bt"
+			:onclick "$HOME/.config/eww/scripts/bt-toggle.sh"
+			(label :class {bt.on ? "tray-icon on" : "tray-icon off"} :text {bt.icon}))))
+
+(defwidget hover-wifi []
+	(box :class "hover-card tone-${ui_tone}" :orientation "v" :space-evenly false :spacing 4
+		(label :class "hover-title" :halign "start" :text {net.up ? net.label : "Disconnected"})
+		(label :class "hover-line" :halign "start" :visible {net.up}
+			:text "Signal ${net.signal}%")
+		(label :class "hover-line muted" :halign "start" :visible {net.up && net.ip != ""}
+			:text {net.ip})))
+
+(defwidget hover-vol []
+	(box :class "hover-card tone-${ui_tone}" :orientation "v" :space-evenly false :spacing 4
+		(label :class "hover-title" :halign "start" :text "${vol.pct}%${vol.mute ? " muted" : ""}")
+		(label :class "hover-line muted" :halign "start" :text {vol.sink})))
+
+(defwidget hover-bt [devices on count]
+	(box :class "hover-card tone-${ui_tone}" :orientation "v" :space-evenly false :spacing 4
+		(label :class "hover-title" :halign "start" :text {on ? "Bluetooth on" : "Bluetooth off"})
+		(label :class "hover-line muted" :halign "start"
+			:visible {on && count == 0}
+			:text "No connected devices")
+		(for d in devices
+			(label :class "hover-line" :halign "start" :text {d.name}))))
+
+(defwidget date []
+	(box :class "date tone-${ui_tone}" :orientation "v" :space-evenly false :spacing 10
+		(label :class "day" :text day)
+		(label :class "subdate" :text date)))
+
+(defwidget notif-card [n]
+	(eventbox :onclick "makoctl dismiss -n ${n.id}"
+		  :onhover "$HOME/.config/eww/scripts/notif-hover.sh enter ${n.id}"
+		  :onhoverlost "$HOME/.config/eww/scripts/notif-hover.sh leave ${n.id}"
+		(box :class "notif ${n.urgency}" :orientation "h" :space-evenly false :spacing 10
+			(box :orientation "v" :space-evenly false :spacing 2 :hexpand true
+				(label :class "notif-app" :halign "start" :limit-width 40
+					:text {n.app_name ?: ""})
+				(label :class "notif-summary" :halign "start" :limit-width 36
+					:text {n.summary ?: ""})
+				(label :class "notif-body" :halign "start" :wrap true :limit-width 44
+					:visible {!(n.hovered && n.truncated) && (n.body ?: "") != ""}
+					:text {n.body ?: ""})
+				(scroll :class "notif-scroll" :hscroll false :vscroll true
+					:height {n.body_h}
+					:visible {n.hovered && n.truncated}
+					(label :class "notif-body" :halign "start" :valign "start" :xalign 0
+						:text {n.body_full ?: ""}))
+				(progress :class "notif-progress" :orientation "h"
+					:value {n.pct})))))
+
+(defwindow notifications [mon]
+	:monitor mon
+	:geometry (geometry :x "5"
+			    :y "30"
+			    :width "360"
+			    :anchor "top right")
+	:stacking "overlay"
+	:exclusive false
+	(box :class "notifs tone-${ui_tone}" :orientation "v" :space-evenly false
+	     :visible {notifs != "[]" && notifs != ""}
+		(for n in notifs
+			(notif-card :n n))))
+
+(defwindow island [x y w h anch mon content]
+	:monitor mon
+	:geometry (geometry :x x
+			    :y y
+			    :width w
+			    :height h
+			    :anchor anch)
+	:stacking "overlay"
+	:exclusive false
+	(box :class "island tone-${ui_tone}" :hexpand true :vexpand true :halign "center" :valign "center"
+	     (literal :content content)))
+
+(defwindow tray-hover [mon]
+	:monitor mon
+	:geometry (geometry :x "6"
+			    :y "30"
+			    :width "240"
+			    :anchor "top right")
+	:stacking "overlay"
+	:exclusive false
+	(box :class "popup tone-${ui_tone}" :halign "end"
+		:visible {hover_kind != ""}
+		(box :visible {hover_kind == "wifi"} (hover-wifi))
+		(box :visible {hover_kind == "vol"} (hover-vol))
+		(box :visible {hover_kind == "bt"}
+			(hover-bt :devices {bt.devices} :on {bt.on} :count {bt.count}))))
+
+(defwindow layout-toast [mon]
+	:monitor mon
+	:geometry (geometry :x "12"
+			    :y "12"
+			    :width "64"
+			    :height "28"
+			    :anchor "bottom right")
+	:stacking "overlay"
+	:exclusive false
+	(box :class "island layout-toast tone-${ui_tone}" :halign "center" :valign "center"
+		:visible {layout_flash}
+		(label :class "layout-code" :text layout_code)))
+
+(defwindow bg-centered [mon]
+	:monitor mon
+	:geometry (geometry :x "0"
+			:y "0"
+			:width "1200"
+			:anchor "center")
+	:namespace "void"
+	:stacking "bg"
+	(date))

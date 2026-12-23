@@ -1,0 +1,59 @@
+format = """
+$username\
+$hostname\
+$directory\
+$git_branch\
+$git_status\
+$cmd_duration\
+$line_break\
+$character"""
+
+add_newline = false
+
+[username]
+style_user = 'bold fg:#00ff87'
+style_root = 'bold fg:#ff728f'
+format = '[$user]($style) '
+show_always = true
+
+[hostname]
+ssh_only = true
+format = '[$hostname](bold fg:#ffda72) '
+trim_at = '.'
+
+[directory]
+truncation_length = 5
+truncate_to_repo = true
+style = 'bold fg:#60efff'
+read_only = ' '
+read_only_style = 'fg:#ff728f'
+format = '[$path]($style)[$read_only]($read_only_style) '
+
+[git_branch]
+symbol = ' '
+style = 'fg:#00ff87'
+format = '[$symbol$branch]($style) '
+
+[git_status]
+style = 'fg:#ffda72'
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = ' '
+ahead = '⇡${count} '
+behind = '⇣${count} '
+diverged = '⇕ '
+untracked = '? '
+stashed = '≡ '
+modified = '! '
+staged = '+ '
+renamed = '» '
+deleted = '✘ '
+
+[cmd_duration]
+min_time = 2_000
+show_milliseconds = false
+style = 'fg:#484f58'
+format = '[took $duration]($style) '
+
+[character]
+success_symbol = '[➜](bold fg:#00ff87) '
+error_symbol = '[✗](bold fg:#ff728f) '

@@ -1,0 +1,137 @@
+[general]
+working_directory = "/home/jager/dev"
+live_config_reload = true
+
+[env]
+TERM = "alacritty"
+
+[window]
+opacity = 0.65
+decorations = "None"
+dynamic_title = true
+startup_mode = "Windowed"
+
+[window.padding]
+x = 12
+y = 10
+
+[window.dimensions]
+columns = 100
+lines = 30
+
+[scrolling]
+history = 10000
+multiplier = 3
+
+[font]
+size = 14.0
+
+[font.normal]
+family = "Iosevka Nerd Font"
+style = "Regular"
+
+[font.bold]
+family = "Iosevka Nerd Font"
+style = "Bold"
+
+[font.italic]
+family = "Iosevka Nerd Font"
+style = "Italic"
+
+[font.bold_italic]
+family = "Iosevka Nerd Font"
+style = "Bold Italic"
+
+[font.offset]
+x = 0
+y = 1
+
+[colors.primary]
+background = "#0d1117"
+foreground = "#e6edf3"
+
+[colors.cursor]
+text = "#0d1117"
+cursor = "#00ff87"
+
+[colors.vi_mode_cursor]
+text = "#0d1117"
+cursor = "#60efff"
+
+[colors.search.matches]
+foreground = "#0d1117"
+background = "#60efff"
+
+[colors.search.focused_match]
+foreground = "#0d1117"
+background = "#00ff87"
+
+[colors.footer_bar]
+foreground = "#0d1117"
+background = "#60efff"
+
+[colors.selection]
+text = "#0d1117"
+background = "#60efff"
+
+[colors.normal]
+black = "#0d1117"
+red = "#ff728f"
+green = "#00ff87"
+yellow = "#ffda72"
+blue = "#60efff"
+magenta = "#bca5f2"
+cyan = "#7ee7ff"
+white = "#e6edf3"
+
+[colors.bright]
+black = "#484f58"
+red = "#ff9fb2"
+green = "#7fff9a"
+yellow = "#ffe7a5"
+blue = "#9af0ff"
+magenta = "#d7c6ff"
+cyan = "#b3f0ff"
+white = "#ffffff"
+
+[[colors.indexed_colors]]
+index = 16
+color = "#00ff87"
+
+[[colors.indexed_colors]]
+index = 17
+color = "#60efff"
+
+[cursor]
+thickness = 0.2
+blink_interval = 700
+blink_timeout = 0
+unfocused_hollow = true
+
+[cursor.style]
+shape = "Beam"
+blinking = "On"
+
+[cursor.vi_mode_style]
+shape = "Block"
+blinking = "Off"
+
+[terminal]
+osc52 = "CopyPaste"
+
+[terminal.shell]
+program = "/bin/zsh"
+args = ["-l"]
+
+[mouse]
+hide_when_typing = true
+
+[keyboard]
+bindings = [
+  { key = "N", mods = "Control|Shift", action = "CreateNewWindow" },
+  { key = "Plus", mods = "Control", action = "IncreaseFontSize" },
+  { key = "Minus", mods = "Control", action = "DecreaseFontSize" },
+  { key = "Key0", mods = "Control", action = "ResetFontSize" },
+  { key = "V", mods = "Control|Shift", action = "Paste" },
+  { key = "C", mods = "Control|Shift", action = "Copy" },
+]
