@@ -2794,6 +2794,22 @@ disabled.
 
 
 )
+(let* ((load-file-name (file-name-concat package--quickstart-dir "elpa/ob-mermaid-20260323.559/ob-mermaid-autoloads.el"))(load-true-file-name load-file-name))
+
+
+
+(add-to-list 'load-path (or (and load-file-name (directory-file-name (file-name-directory load-file-name))) (car load-path)))
+
+
+
+
+(register-definition-prefixes "ob-mermaid" '("ob-mermaid-" "org-babel-"))
+
+
+(provide 'ob-mermaid-autoloads)
+
+
+)
 (let* ((load-file-name (file-name-concat package--quickstart-dir "elpa/ob-d2-20230314.352/ob-d2-autoloads.el"))(load-true-file-name load-file-name))
 
 
@@ -3214,6 +3230,38 @@ disabled.
 
 
 (provide 'multi-vterm-autoloads)
+
+
+)
+(let* ((load-file-name (file-name-concat package--quickstart-dir "elpa/mermaid-mode-20260607.15/mermaid-mode-autoloads.el"))(load-true-file-name load-file-name))
+
+
+
+(add-to-list 'load-path (or (and load-file-name (directory-file-name (file-name-directory load-file-name))) (car load-path)))
+
+
+
+
+(autoload 'mermaid-mode "mermaid-mode"
+"Major mode derived from `prog-mode' by `define-derived-mode'.
+It inherits all of the parent's attributes, but has its own keymap,
+abbrev table and syntax table:
+
+  `mermaid-mode-map', `mermaid-mode-abbrev-table' and
+`mermaid-syntax-table'
+
+which more-or-less shadow prog-mode's corresponding tables.
+
+In addition to any hooks its parent mode might have run, this mode
+runs the hook `mermaid-mode-hook', as the final or penultimate step
+during initialization.
+
+\\{mermaid-mode-map}" t)
+(add-to-list 'auto-mode-alist '("\\.mmd\\'" . mermaid-mode))
+(register-definition-prefixes "mermaid-mode" '("mermaid-" "org-babel-"))
+
+
+(provide 'mermaid-mode-autoloads)
 
 
 )
@@ -9496,16 +9544,16 @@ mode.
 	       sideline-eglot s f shrink-path request rainbow-mode
 	       rainbow-delimiters pulsar popon org-tidy emacsql
 	       magit-section org-roam org-roam-ui org-modern
-	       org-appear orderless olivetti ob-d2 async ob-async
-	       nerd-icons nerd-icons-corfu nerd-icons-completion
-	       multi-vterm markdown-mode marginalia magit ligature
-	       kdl-mode jinx elisp-refs helpful glsl-mode
-	       expand-region exec-path-from-shell embark consult
-	       embark-consult drag-stuff doom-themes doom-modeline aio
-	       docker dirvish dimmer diff-hl dashboard d2-mode corfu
-	       corfu-terminal consult-org-roam colorful-mode cargo
-	       cape breadcrumb benchmark-init apheleia
-	       activity-watch-mode)
+	       org-appear orderless olivetti ob-mermaid ob-d2 async
+	       ob-async nerd-icons nerd-icons-corfu
+	       nerd-icons-completion multi-vterm mermaid-mode
+	       markdown-mode marginalia magit ligature kdl-mode jinx
+	       elisp-refs helpful glsl-mode expand-region
+	       exec-path-from-shell embark consult embark-consult
+	       drag-stuff doom-themes doom-modeline aio docker dirvish
+	       dimmer diff-hl dashboard d2-mode corfu corfu-terminal
+	       consult-org-roam colorful-mode cargo cape breadcrumb
+	       benchmark-init apheleia activity-watch-mode)
 	package-activated-list)))
 (progn
   (require 'info) (info-initialize)

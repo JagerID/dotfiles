@@ -1,37 +1,19 @@
-;;; early-init.el --- generated from config.org -*- lexical-binding: t -*-
+;;; early-init.el --- Early startup -*- lexical-binding: t; -*-
 
-(setq inhibit-startup-screen    t
-      frame-inhibit-implied-resize t
-      ring-bell-function        'ignore)
+(menu-bar-mode -1)
+(tool-bar-mode -1)
+(scroll-bar-mode -1)
+(add-to-list 'default-frame-alist '(internal-border-width . 10))
 
-(menu-bar-mode    -1)
-(tool-bar-mode    -1)
-(scroll-bar-mode  -1)
+(setq frame-resize-pixelwise t
+      frame-inhibit-implied-resize 'force)
+(add-to-list 'default-frame-alist '(height . 0.85))
 
-;; лёгкая прозрачность фона окна (Emacs 29+, pgtk/Wayland); текст остаётся чётким
-(add-to-list 'default-frame-alist '(alpha-background . 90))
+(add-to-list 'default-frame-alist '(font . "Iosevka Nerd Font Mono-12"))
+(add-to-list 'default-frame-alist '(alpha-background . 92))
 
-;; на время загрузки GC отключён, после старта возвращаем разумное значение
-(setq gc-cons-threshold most-positive-fixnum)
-(add-hook 'emacs-startup-hook
-          (lambda () (setq gc-cons-threshold (* 64 1024 1024))))
-
-;; --- ускорение запуска ------------------------------------------------------
-;; пока идёт загрузка, обработчики имён файлов (tramp, архивы и т. п.) не нужны
-(defvar my/saved-file-name-handler-alist file-name-handler-alist)
-(setq file-name-handler-alist nil)
-(add-hook 'emacs-startup-hook
-          (lambda ()
-            (setq file-name-handler-alist
-                  (delete-dups (append file-name-handler-alist
-                                       my/saved-file-name-handler-alist)))))
-
-;; список автозагрузок всех пакетов одним файлом (обновляется сам при установке;
-;; вручную: M-x package-quickstart-refresh)
-(setq package-quickstart t)
-
-;; не пересчитывать кеши шрифтов (Nerd Font с иконками иначе заметно тормозит)
-(setq inhibit-compacting-font-caches t)
-
-;; если рядом лежат .el и .elc, брать более свежий (нужно после M-x my/compile-config)
-(setq load-prefer-newer t)
+(require 'xdg)
+(setq package-user-dir (expand-file-name "emacs-new/elpa" (xdg-data-home)))
+(when (native-comp-available-p)
+  (startup-redirect-eln-cache
+   (expand-file-name "emacs-new/eln-cache/" (xdg-cache-home))))

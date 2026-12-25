@@ -561,6 +561,15 @@
   (my/tab-bar-faces)
   (add-hook 'enable-theme-functions #'my/tab-bar-faces)   ; смена темы перезаписывает лица
 
+  ;; --- INI и systemd-networkd ---------------------------------------------------
+  (define-derived-mode my/ini-mode conf-unix-mode "INI"
+    "Режим для INI с комментариями # и ;."
+    (modify-syntax-entry ?\; "<")
+    (setq-local comment-start-skip "[#;]+[ \t]*"))
+
+  (add-to-list 'auto-mode-alist
+               '("\\.\\(ini\\|network\\|netdev\\|link\\)\\'" . my/ini-mode))
+
   ;; --- KDL (конфиг niri и др.) -------------------------------------------------
   (use-package kdl-mode
     :mode "\\.kdl\\'")

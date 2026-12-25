@@ -5,7 +5,6 @@
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  '(c-ts-indent-offset 8 nil nil "Customized with use-package c-ts-mode")
- '(org-fold-catch-invisible-edits 'show-and-error nil nil "Customized with use-package org")
  '(package-selected-packages
    '(activity-watch-mode apheleia benchmark-init breadcrumb cape cargo
 			 colorful-mode consult-org-roam corfu
@@ -14,10 +13,11 @@
 			 doom-themes drag-stuff embark embark-consult
 			 exec-path-from-shell expand-region glsl-mode
 			 helpful jinx kdl-mode ligature magit
-			 marginalia multi-vterm nerd-icons
-			 nerd-icons-completion nerd-icons-corfu
-			 ob-async ob-d2 olivetti orderless org-appear
-			 org-modern org-roam-ui org-tidy pulsar
+			 marginalia mermaid-mode multi-vterm
+			 nerd-icons nerd-icons-completion
+			 nerd-icons-corfu ob-async ob-d2 ob-mermaid
+			 olivetti orderless org-appear org-modern
+			 org-roam-ui org-tidy pulsar
 			 rainbow-delimiters rainbow-mode sideline
 			 sideline-eglot sideline-flymake smartparens
 			 spacious-padding tempel undo-fu vertico vterm
